@@ -4,6 +4,8 @@
 
 #include "image.h"
 
+#include "blackjack.hpp"
+
 int main(){
     //enable Border BG
     u8 cbb = 0;
@@ -25,13 +27,10 @@ int main(){
 
     
     //Setup is done. Lets put it into action!
-    Terminal::log("Hello World!");
+    Terminal::log("Press A to play Black Jack!");
+    key_poll();
 
-    while(1){
-
-        if(key_hit(KEY_START)){
-            Terminal::reset();
-        }
+    while(!key_is_down(KEY_A)){
 
         //update random nunmber
         qran();
@@ -42,4 +41,21 @@ int main(){
         //helps with visual tearing
         vid_vsync();
     }
+    int wins = 0;
+    int losses = 0;
+    int ties = 0;
+
+    while(1){
+        int diff = play();
+        
+        if(diff > 0) wins++;
+        else if(diff < 0) losses++;
+        else ties++;
+
+        vid_vsync();
+        Terminal::reset();
+        Terminal::log("Wins: %% Losses: %% Ties: %%", wins, losses, ties);
+    }
+
+    return 0;
 }

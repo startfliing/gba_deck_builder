@@ -1,0 +1,21 @@
+#ifndef __BLACKJACK__
+#define __BLACKJACK__
+
+#include "deck.hpp"
+
+struct Hand{
+    Card cards[11]; //maximum of 11 cards in a hand (in case of all aces)
+    int cardCount;
+};
+
+extern Hand playerHand;
+extern Hand dealerHand;
+
+int handValue(const Hand& hand);
+void hit(Hand* hand);
+void deal();
+
+int play();
+
+
+#endif

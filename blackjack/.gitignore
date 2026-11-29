@@ -22,10 +22,6 @@
 *.dylib
 *.dll
 
-# Fortran module files
-*.mod
-*.smod
-
 # Compiled Static libraries
 *.lai
 *.la
@@ -33,7 +29,7 @@
 *.lib
 
 # Executables
-# *.exe
+*.exe
 *.out
 *.app
 *.elf
@@ -42,6 +38,10 @@
 
 # Build
 build/
+bin/
+
+# VS Code
+.vscode/
 
 # debug information files
 *.dwo
