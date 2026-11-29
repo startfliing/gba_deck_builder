@@ -46,3 +46,6 @@ bin/
 
 # debug information files
 *.dwo
+
+# VS Code
+.vscode/
