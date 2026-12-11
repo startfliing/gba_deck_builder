@@ -1,5 +1,6 @@
 #include "blackjack.hpp"
 #include "terminal.hpp"
+#include "timeline.hpp"
 
 #include "normal_deck.h"
 
@@ -97,8 +98,8 @@ card_sprite buildCard(Card card){
     loadCardTiles(cs);
     //build OBJ_ATTR
     obj_set_attr(cs.sprite, 
-        ATTR0_BUILD(0,0,0,1,0,0,0),
-        ATTR1_BUILDA(0,2,sprite_ct),
+        ATTR0_BUILD(20,0,0,1,0,0,0),
+        ATTR1_BUILDA(20,2,sprite_ct),
         ATTR2_BUILD(512+(sprite_ct*8),0,0)
     );
 
@@ -107,14 +108,6 @@ card_sprite buildCard(Card card){
     obj_aff_identity(cs.affine);
     sprite_ct++;
     return cs;
-}
-
-void moveCard(card_sprite cs, int x, int y){
-    obj_set_pos(cs.sprite, x, y);
-}
-
-void rotateCard(card_sprite cs, int delta){
-    obj_aff_rotate(cs.affine, delta);
 }
 
 void flipCard(card_sprite* cs){
@@ -143,6 +136,13 @@ void exitGame(){
     key_poll();
 }
 
+void updateCardSprite(card_sprite* cs, CardVisual& cv){
+    // Double-size affine sprites have a 64x64 canvas around the 32x32 image.
+    obj_set_pos(cs->sprite, (cv.x >> 8), (cv.y >> 8));
+    obj_aff_rotscale(cs->affine, 65536 / cv.width, 65536 / cv.height, cv.angle);
+    if(cs->faceDown != cv.faceDown) flipCard(cs);
+}
+
 int play(){
     key_poll();
     deal();
@@ -164,16 +164,24 @@ int play(){
 
     //Player Turn begins
     bool playerHitting = true;
-    int x = 0, y = 0, delta = 0;
+
+    CardVisual card = {
+        20 * 256, 20 * 256, // Deck position
+        0,                  // Angle
+        256,                // Normal width
+        256,                // Normal height
+        true                // Face down
+    };
+
+    Timeline deal;
+
+    // Move and rotate simultaneously over 24 frames.
+    deal.addTransform({140 * 256, 90 * 256, 256<<9, 256}, 24);
+    deal.addWait(6);
+
+    deal.addFlip(16);
+
     while(playerHitting){
-
-        x += key_tri_horz();
-        y += key_tri_vert();
-        delta -= key_tri_shoulder()*64;
-
-        moveCard(dealerCardSprite, x, y);
-        rotateCard(dealerCardSprite, delta);
-        if(key_hit(KEY_SELECT)) flipCard(&dealerCardSprite);
 
         if(key_hit(KEY_A)){
             hit(&playerHand);
@@ -190,6 +198,8 @@ int play(){
 
         if(key_hit(KEY_B)) playerHitting = false;
 
+        deal.update(card);
+        updateCardSprite(&dealerCardSprite, card);
         key_poll();
         VBlankIntrWait();
     }
