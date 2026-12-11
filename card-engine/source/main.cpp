@@ -7,6 +7,10 @@
 #include "blackjack.hpp"
 
 int main(){
+
+    irq_init(nullptr);
+    irq_add(II_VBLANK, nullptr);
+
     //enable Border BG
     u8 cbb = 0;
     u8 sbb = 16;
@@ -23,9 +27,8 @@ int main(){
 
     //enable Text BG
     REG_BG1CNT = Terminal::setCNT(1, cbb+1, sbb+1);
-    REG_DISPCNT = DCNT_BG0 | DCNT_BG1 | DCNT_MODE0;
+    REG_DISPCNT = DCNT_BG0 | DCNT_BG1 | DCNT_MODE0 | DCNT_OBJ | DCNT_OBJ_1D;
 
-    
     //Setup is done. Lets put it into action!
     Terminal::log("Press A to play Black Jack!");
     key_poll();
