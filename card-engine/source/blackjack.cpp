@@ -4,8 +4,28 @@
 
 #include "normal_deck.h"
 
+
+struct card_sprite{
+    OBJ_ATTR* sprite;
+    OBJ_AFFINE* affine;
+    int spriteInd;
+    bool faceDown;
+    Card card;
+};
+
+struct AnimatedCard {
+    card_sprite sprite;
+    CardVisual visual;
+    Timeline timeline;
+    bool animating = false;
+};
+
 Hand playerHand;
 Hand dealerHand;
+
+OBJ_ATTR buffer[128];
+OBJ_AFFINE* affineBuffer = (OBJ_AFFINE*)buffer;
+int sprite_ct = 0;
 
 int handValue(const Hand& hand){
     int value = 0;
@@ -59,22 +79,10 @@ void deal(){
     hit(&dealerHand);
 }
 
-OBJ_ATTR buffer[128];
-OBJ_AFFINE* affineBuffer = (OBJ_AFFINE*)buffer;
-int sprite_ct = 0;
-
 void updateOAM(){
     oam_copy(obj_mem, buffer, sprite_ct);
     obj_aff_copy(obj_aff_mem, affineBuffer, sprite_ct);
 }
-
-struct card_sprite{
-    OBJ_ATTR* sprite;
-    OBJ_AFFINE* affine;
-    int spriteInd;
-    bool faceDown;
-    Card card;
-};
 
 void loadCardTiles(card_sprite cs){
     int tileIndex = cs.faceDown ? 0 : getCardInd(cs.card);
@@ -141,6 +149,15 @@ void updateCardSprite(card_sprite* cs, CardVisual& cv){
     obj_set_pos(cs->sprite, (cv.x >> 8), (cv.y >> 8));
     obj_aff_rotscale(cs->affine, 65536 / cv.width, 65536 / cv.height, cv.angle);
     if(cs->faceDown != cv.faceDown) flipCard(cs);
+}
+
+// Call once per frame for every visible card.
+void updateAnimatedCard(AnimatedCard& card) {
+    if (card.animating && card.timeline.update(card.visual)) {
+        card.animating = false;
+    }
+
+    updateCardSprite(&card.sprite, card.visual);
 }
 
 int play(){
