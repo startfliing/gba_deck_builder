@@ -88,18 +88,11 @@ AnimatedCard buildCard(Card card){
     return {cs, cv, timeline, true};
 }
 
-AnimatedCard hit(Hand* hand){
-    AnimatedCard ac;
-    if(hand->cardCount < 11){
-        Card temp = drawCard();
-        hand->cards[hand->cardCount] = temp;
-        ac = buildCard(temp);
-        hand->cardCount++;
-    }else{
-        //can't draw anymore cards
-        Terminal::log("Can't draw anymore cards");
-    }
-    return ac;
+Card hit(Hand* hand){
+    Card temp = drawCard();
+    hand->cards[hand->cardCount] = temp;
+    hand->cardCount++;
+    return temp;
 }
 
 void printCard(const Card& card){
@@ -133,7 +126,8 @@ void deal(){
     }; 
 
     for(int i = 0; i < 4; i++){
-        cardsInPlay[i] = hit(dealOrder[i]);
+        Card temp = hit(dealOrder[i]);
+        cardsInPlay[i] = buildCard(temp);
         cardsInPlay[i].timeline.addWait(10*i);
         cardsInPlay[i].timeline.addTransform(dealTransformations[i], 24);
         cardsInPlay[i].timeline.addWait(6);
@@ -192,6 +186,19 @@ void updateCards(){
     }
 }
 
+void addCardToHand(Hand* hand, AnimatedCard* card){
+    int handCt = hand->cardCount;
+    //get
+    card->timeline.addTransform({
+        (24 + (handCt*24)) * 256, 
+        96 * 256, 
+        256<<9, 
+        256
+    }, 24);
+    card->timeline.addWait(6);
+    card->timeline.addFlip(16);
+}
+
 int play(){
     key_poll();
     deal();
@@ -216,7 +223,9 @@ int play(){
     while(playerHitting){
 
         if(key_hit(KEY_A)){
-            hit(&playerHand);
+            Card temp = hit(&playerHand);
+            cardsInPlay[cardsInPlayCount] = buildCard(temp);
+            addCardToHand(&playerHand, &cardsInPlay[cardsInPlayCount++]);
             Terminal::reset();
             printHand(playerHand);
             if(handValue(playerHand) > 21){

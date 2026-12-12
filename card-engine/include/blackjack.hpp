@@ -28,7 +28,7 @@ extern Hand playerHand;
 extern Hand dealerHand;
 
 int handValue(const Hand& hand);
-AnimatedCard hit(Hand* hand);
+Card hit(Hand* hand);
 void deal();
 
 int play();
