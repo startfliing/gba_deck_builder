@@ -20,7 +20,7 @@ struct AnimatedCard {
 };
 
 struct Hand{
-    Card cards[11]; //maximum of 11 cards in a hand (in case of all aces)
+    Card cards[12]; //maximum of 11 cards in a hand (in case of all aces)
     int cardCount;
 };
 

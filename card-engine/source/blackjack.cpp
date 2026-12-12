@@ -63,19 +63,19 @@ card_sprite buildCardSprite(Card card){
     card_sprite cs;
     cs.card = card;
     cs.faceDown = false;
-    cs.sprite = &buffer[sprite_ct];
+    cs.sprite = &buffer[31-sprite_ct];
     cs.spriteInd = sprite_ct;
     //build card tiles at index 256...?
     loadCardTiles(cs);
     //build OBJ_ATTR
     obj_set_attr(cs.sprite, 
         ATTR0_BUILD(20,0,0,1,0,0,0),
-        ATTR1_BUILDA(20,2,sprite_ct),
+        ATTR1_BUILDA(20,2,31-sprite_ct),
         ATTR2_BUILD(512+(sprite_ct*16),0,0)
     );
 
     //init OBJ_AFFINE
-    cs.affine = &affineBuffer[sprite_ct];
+    cs.affine = &affineBuffer[31-sprite_ct];
     obj_aff_identity(cs.affine);
     sprite_ct++;
     return cs;
@@ -107,10 +107,10 @@ void printHand(const Hand& hand){
 }
 
 const Transform dealTransformations[4] = {
-    {80 * 256, 96 * 256, 256<<9, 256},
-    {108 * 256, 96 * 256, 256<<9, 256},
-    {80 * 256, 32 * 256, 256<<9, 256},
-    {108 * 256, 32 * 256, 256<<9, 256}
+    {48 * 256, 96 * 256, 256<<9, 256},
+    {72 * 256, 96 * 256, 256<<9, 256},
+    {48 * 256, 32 * 256, 256<<9, 256},
+    {72 * 256, 32 * 256, 256<<9, 256}
 };
 
 void deal(){
@@ -138,8 +138,8 @@ void deal(){
 }
 
 void updateOAM(){
-    oam_copy(obj_mem, buffer, sprite_ct);
-    obj_aff_copy(obj_aff_mem, affineBuffer, sprite_ct);
+    oam_copy(obj_mem, buffer, 32);
+    obj_aff_copy(obj_aff_mem, affineBuffer, 32);
 }
 
 
@@ -201,14 +201,15 @@ void addCardToHand(Hand* hand, AnimatedCard* card){
 
 int play(){
     key_poll();
+    oam_init(obj_mem, 128);
+    oam_init(buffer, 128);
+
     deal();
 
     memcpy16(tile_mem_obj, normal_deckTiles, normal_deckTilesLen/2);
     LZ77UnCompVram(normal_deckPal, pal_obj_mem);
 
     irq_set(II_VBLANK, updateOAM, 0);
-
-    oam_init(obj_mem, 128);
 
     Terminal::log("Dealer has a");
     printCard(dealerHand.cards[0]);
