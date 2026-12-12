@@ -4,28 +4,44 @@
 
 #include "normal_deck.h"
 
-
-struct card_sprite{
-    OBJ_ATTR* sprite;
-    OBJ_AFFINE* affine;
-    int spriteInd;
-    bool faceDown;
-    Card card;
-};
-
-struct AnimatedCard {
-    card_sprite sprite;
-    CardVisual visual;
-    Timeline timeline;
-    bool animating = false;
-};
-
 Hand playerHand;
 Hand dealerHand;
+
+const CardVisual defaultCardVisual = {
+    20 * 256, 20 * 256, // Deck position
+    0,                  // Angle
+    256,                // Normal width
+    256,                // Normal height
+    true                // Face down
+};
 
 OBJ_ATTR buffer[128];
 OBJ_AFFINE* affineBuffer = (OBJ_AFFINE*)buffer;
 int sprite_ct = 0;
+
+AnimatedCard cardsInPlay[22]; // Maximum of 22 cards in play (11 for player, 11 for dealer)
+int cardsInPlayCount = 0;
+
+int getCardInd(Card card){
+    return (((card.value-1)*4) + card.suit + 1)*8;
+}
+
+void loadCardTiles(card_sprite cs){
+    int tileIndex = cs.faceDown ? 0 : getCardInd(cs.card);
+    for(int i = 0; i < 4; i++){
+        //build each row of tile [0, (i*2), i]
+        int rowStart = (i*4)+(cs.spriteInd*16);
+        tile_mem_obj[1][rowStart] = tile_mem_obj[0][511];
+        tile_mem_obj[1][rowStart+1] = tile_mem_obj[0][tileIndex+(i*2)];
+        tile_mem_obj[1][rowStart+2] = tile_mem_obj[0][tileIndex+(i*2)+1];
+        tile_mem_obj[1][rowStart+3] = tile_mem_obj[0][511];
+    }
+}
+
+void flipCard(card_sprite* cs){
+    cs->faceDown = !cs->faceDown;
+    loadCardTiles(*cs);
+}
 
 int handValue(const Hand& hand){
     int value = 0;
@@ -43,14 +59,47 @@ int handValue(const Hand& hand){
     return value;
 }
 
-void hit(Hand* hand){
+card_sprite buildCardSprite(Card card){
+    card_sprite cs;
+    cs.card = card;
+    cs.faceDown = false;
+    cs.sprite = &buffer[sprite_ct];
+    cs.spriteInd = sprite_ct;
+    //build card tiles at index 256...?
+    loadCardTiles(cs);
+    //build OBJ_ATTR
+    obj_set_attr(cs.sprite, 
+        ATTR0_BUILD(20,0,0,1,0,0,0),
+        ATTR1_BUILDA(20,2,sprite_ct),
+        ATTR2_BUILD(512+(sprite_ct*16),0,0)
+    );
+
+    //init OBJ_AFFINE
+    cs.affine = &affineBuffer[sprite_ct];
+    obj_aff_identity(cs.affine);
+    sprite_ct++;
+    return cs;
+}
+
+AnimatedCard buildCard(Card card){
+    card_sprite cs = buildCardSprite(card);
+    CardVisual cv = defaultCardVisual; 
+    Timeline timeline = Timeline();
+    return {cs, cv, timeline, true};
+}
+
+AnimatedCard hit(Hand* hand){
+    AnimatedCard ac;
     if(hand->cardCount < 11){
-        hand->cards[hand->cardCount] = drawCard();
+        Card temp = drawCard();
+        hand->cards[hand->cardCount] = temp;
+        ac = buildCard(temp);
         hand->cardCount++;
     }else{
         //can't draw anymore cards
         Terminal::log("Can't draw anymore cards");
     }
+    return ac;
 }
 
 void printCard(const Card& card){
@@ -64,19 +113,34 @@ void printHand(const Hand& hand){
     Terminal::log("Hand value: %%", handValue(hand));
 }
 
-int getCardInd(Card card){
-    return (((card.value-1)*4) + card.suit + 1)*8;
-}
+const Transform dealTransformations[4] = {
+    {80 * 256, 96 * 256, 256<<9, 256},
+    {108 * 256, 96 * 256, 256<<9, 256},
+    {80 * 256, 32 * 256, 256<<9, 256},
+    {108 * 256, 32 * 256, 256<<9, 256}
+};
 
 void deal(){
     shuffle();
     shuffle();
     playerHand.cardCount = 0;
     dealerHand.cardCount = 0;
-    hit(&playerHand);
-    hit(&playerHand);
-    hit(&dealerHand);
-    hit(&dealerHand);
+    Hand* dealOrder[4] = {
+        &playerHand,
+        &playerHand,
+        &dealerHand,
+        &dealerHand
+    }; 
+
+    for(int i = 0; i < 4; i++){
+        cardsInPlay[i] = hit(dealOrder[i]);
+        cardsInPlay[i].timeline.addWait(10*i);
+        cardsInPlay[i].timeline.addTransform(dealTransformations[i], 24);
+        cardsInPlay[i].timeline.addWait(6);
+        if(i != 3) cardsInPlay[i].timeline.addFlip(16);
+        cardsInPlayCount = i;
+    }
+    cardsInPlayCount++;
 }
 
 void updateOAM(){
@@ -84,44 +148,6 @@ void updateOAM(){
     obj_aff_copy(obj_aff_mem, affineBuffer, sprite_ct);
 }
 
-void loadCardTiles(card_sprite cs){
-    int tileIndex = cs.faceDown ? 0 : getCardInd(cs.card);
-    for(int i = 0; i < 4; i++){
-        //build each row of tile [0, (i*2), i]
-        int rowStart = (i*4)+(cs.spriteInd*8);
-        tile_mem_obj[1][rowStart] = tile_mem_obj[0][511];
-        tile_mem_obj[1][rowStart+1] = tile_mem_obj[0][tileIndex+(i*2)];
-        tile_mem_obj[1][rowStart+2] = tile_mem_obj[0][tileIndex+(i*2)+1];
-        tile_mem_obj[1][rowStart+3] = tile_mem_obj[0][511];
-    }
-}
-
-card_sprite buildCard(Card card){
-    card_sprite cs;
-    cs.card = card;
-    cs.faceDown = false;
-    cs.sprite = &buffer[sprite_ct];
-    cs.spriteInd = sprite_ct;
-    //build card tiles at index 256...?
-    loadCardTiles(cs);
-    //build OBJ_ATTR
-    obj_set_attr(cs.sprite, 
-        ATTR0_BUILD(20,0,0,1,0,0,0),
-        ATTR1_BUILDA(20,2,sprite_ct),
-        ATTR2_BUILD(512+(sprite_ct*8),0,0)
-    );
-
-    //init OBJ_AFFINE
-    cs.affine = &affineBuffer[sprite_ct];
-    obj_aff_identity(cs.affine);
-    sprite_ct++;
-    return cs;
-}
-
-void flipCard(card_sprite* cs){
-    cs->faceDown = !cs->faceDown;
-    loadCardTiles(*cs);
-}
 
 void deleteCard(card_sprite cs){
     cs.sprite->attr0 = ATTR0_HIDE;
@@ -160,6 +186,12 @@ void updateAnimatedCard(AnimatedCard& card) {
     updateCardSprite(&card.sprite, card.visual);
 }
 
+void updateCards(){
+    for(int i = 0; i < cardsInPlayCount; i++){
+        updateAnimatedCard(cardsInPlay[i]);
+    }
+}
+
 int play(){
     key_poll();
     deal();
@@ -177,26 +209,9 @@ int play(){
     printHand(playerHand);
 
     Terminal::log("Press A to Hit and B to Stand");
-    card_sprite dealerCardSprite = buildCard(dealerHand.cards[0]);
 
     //Player Turn begins
     bool playerHitting = true;
-
-    CardVisual card = {
-        20 * 256, 20 * 256, // Deck position
-        0,                  // Angle
-        256,                // Normal width
-        256,                // Normal height
-        true                // Face down
-    };
-
-    Timeline deal;
-
-    // Move and rotate simultaneously over 24 frames.
-    deal.addTransform({140 * 256, 90 * 256, 256<<9, 256}, 24);
-    deal.addWait(6);
-
-    deal.addFlip(16);
 
     while(playerHitting){
 
@@ -215,8 +230,7 @@ int play(){
 
         if(key_hit(KEY_B)) playerHitting = false;
 
-        deal.update(card);
-        updateCardSprite(&dealerCardSprite, card);
+        updateCards();
         key_poll();
         VBlankIntrWait();
     }
