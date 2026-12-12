@@ -2,18 +2,9 @@
 #define __TIMELINE__
 
 #include "tonc.h"
+#include "sprites.hpp"
 
 #define MAX_STEPS 8
-
-// Positions and scales use 8 fractional bits: 256 = 1.0.
-struct CardVisual {
-    int x;
-    int y;
-    int angle;  // Unwrapped: 65536 = one full revolution.
-    int width;  // 256 = normal width; must be at least 3.
-    int height; // 256 = normal height; must be at least 3.
-    bool faceDown;
-};
 
 struct Transform {
     int x;
@@ -56,5 +47,14 @@ private:
     int index = 0;
     u16 elapsed = 0;
 };
+
+struct AnimatedCard {
+    card_sprite sprite;
+    CardVisual visual;
+    Timeline timeline;
+    bool animating = false;
+};
+
+void updateAnimatedCard(AnimatedCard& card);
 
 #endif

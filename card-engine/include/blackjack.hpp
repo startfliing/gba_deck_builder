@@ -3,21 +3,7 @@
 
 #include "deck.hpp"
 #include "timeline.hpp"
-
-struct card_sprite{
-    OBJ_ATTR* sprite;
-    OBJ_AFFINE* affine;
-    int spriteInd;
-    bool faceDown;
-    Card card;
-};
-
-struct AnimatedCard {
-    card_sprite sprite;
-    CardVisual visual;
-    Timeline timeline;
-    bool animating = false;
-};
+#include "sprites.hpp"
 
 struct Hand{
     Card cards[12]; //maximum of 11 cards in a hand (in case of all aces)

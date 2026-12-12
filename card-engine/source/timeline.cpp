@@ -87,3 +87,12 @@ int Timeline::lerp(int from, int to, u16 elapsed, u16 frames) {
         (to - from) * elapsed / frames
     );
 }
+
+// Call once per frame for every visible card.
+void updateAnimatedCard(AnimatedCard& card) {
+    if (card.animating && card.timeline.update(card.visual)) {
+        card.animating = false;
+    }
+
+    updateCardSprite(&card.sprite, card.visual);
+}
